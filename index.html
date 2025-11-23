@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<style>
+body {
+    font-family: Arial, sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    margin: 0;
+    background-color: #f4f4f9;
+}
+
+.calendar-container {
+    background: #fff;
+    border-radius: 10px;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+    padding: 20px;
+    width: 90%;
+    max-width: 400px;
+}
+
+.calendar-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+}
+
+#current-month-year {
+    font-size: 1.5em;
+    color: #333;
+}
+
+.calendar-header button {
+    background: #007bff;
+    color: white;
+    border: none;
+    padding: 8px 12px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-weight: bold;
+    transition: background-color 0.3s;
+}
+
+.calendar-header button:hover {
+    background-color: #0056b3;
+}
+
+.calendar-grid {
+    display: grid;
+    /* 7 columnas para los 7 días de la semana */
+    grid-template-columns: repeat(7, 1fr); 
+    text-align: center;
+}
+
+.day-names {
+    grid-column: 1 / -1; /* Ocupa todas las 7 columnas */
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    font-weight: bold;
+    padding-bottom: 10px;
+    border-bottom: 2px solid #ddd;
+    margin-bottom: 5px;
+}
+
+.dates {
+    grid-column: 1 / -1; /* Ocupa todas las 7 columnas */
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+}
+
+.dates div {
+    padding: 10px 5px;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+.dates div:not(.empty-day):hover {
+    background-color: #f0f0f0;
+}
+
+.today {
+    background-color: #ffc107;
+    color: #333;
+    font-weight: bold;
+}
+
+/* Estilo para los días del fin de semana (Sáb y Dom) */
+.dates div:nth-child(7n), 
+.dates div:nth-child(7n-1) {
+    color: #dc3545; /* Rojo */
+}
+
+.dates div:not(.empty-day):nth-child(7n) {
+    color: #007bff; /* Sábados con color azul */
+}
+.dates div:not(.empty-day):nth-child(7n-1) {
+    color: #dc3545; /* Domingos con color rojo */
+}
+.dates div:not(.empty-day):nth-child(7n).today,
+.dates div:not(.empty-day):nth-child(7n-1).today {
+    color: #333; /* El color de la fecha actual sigue siendo negro */
+}
+.ocupado {
+    background-color: #ff5722 !important;
+    color: white !important;
+    font-weight: bold;
+}
+
+</style>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calendario Dinámico</title>
+</head>
+<body>
+    <div class="calendar-container">
+        <header class="calendar-header">
+            <button id="prev-btn" title="Mes Anterior">«</button>
+            <h2 id="current-month-year"></h2>
+            <button id="next-btn" title="Mes Siguiente">»</button>
+        </header>
+        <div class="calendar-grid">
+            <div class="day-names">
+                <div>Lun</div>
+                <div>Mar</div>
+                <div>Mié</div>
+                <div>Jue</div>
+                <div>Vie</div>
+                <div>Sáb</div>
+                <div>Dom</div>
+            </div>
+            <div id="calendar-dates" class="dates">
+                </div>
+        </div>
+    </div>
+
+	
+	<script>
+	
+	document.addEventListener('DOMContentLoaded', () => {
+
+    const monthYearDisplay = document.getElementById('current-month-year');
+    const datesContainer = document.getElementById('calendar-dates');
+    const prevBtn = document.getElementById('prev-btn');
+    const nextBtn = document.getElementById('next-btn');
+
+    let currentDate = new Date();
+    let currentYear = currentDate.getFullYear();
+    let currentMonth = currentDate.getMonth();
+
+    const endYear = currentYear + 10;
+
+    const monthNames = [
+        "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+        "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"
+    ];
+
+    /** -----------------------------
+     * FUNCIONES PARA RECIBIR EVENTOS
+     --------------------------------*/
+
+    function getEventosDesdeMIT() {
+        try {
+            const raw = window.AppInventor.getWebViewString();
+            const eventos = JSON.parse(raw);
+            if (Array.isArray(eventos)) {
+                return eventos;  // [{fecha:"2025-11-12", tipo:"clase"}, ...]
+            }
+        } catch (e) {}
+
+        return [];
+    }
+
+    function marcarDiasOcupados() {
+        const eventos = getEventosDesdeMIT();
+
+        eventos.forEach(evento => {
+            const fecha = new Date(evento.fecha);
+            const evYear = fecha.getFullYear();
+            const evMonth = fecha.getMonth();
+            const evDay = fecha.getDate();
+
+            // Solo marcar si pertenece al mes actual mostrado
+            if (evYear === currentYear && evMonth === currentMonth) {
+                const dayDivs = datesContainer.querySelectorAll("div:not(.empty-day)");
+                dayDivs.forEach(div => {
+                    if (parseInt(div.textContent) === evDay) {
+                        div.classList.add("ocupado");
+                    }
+                });
+            }
+        });
+    }
+
+    /** -----------------------------
+     * GENERAR CALENDARIO
+     --------------------------------*/
+
+    function renderCalendar() {
+
+        datesContainer.innerHTML = "";
+        monthYearDisplay.textContent = `${monthNames[currentMonth]} ${currentYear}`;
+
+        const firstDayOfMonth = new Date(currentYear, currentMonth, 1);
+        const lastDayOfMonth = new Date(currentYear, currentMonth + 1, 0);
+        const daysInMonth = lastDayOfMonth.getDate();
+
+        let firstWeekday = firstDayOfMonth.getDay();
+        firstWeekday = firstWeekday === 0 ? 6 : firstWeekday - 1;
+
+        for (let i = 0; i < firstWeekday; i++) {
+            const emptyDiv = document.createElement("div");
+            emptyDiv.classList.add("empty-day");
+            datesContainer.appendChild(emptyDiv);
+        }
+
+        const today = new Date();
+        const isCurrentMonth =
+            today.getFullYear() === currentYear && today.getMonth() === currentMonth;
+
+        for (let day = 1; day <= daysInMonth; day++) {
+            const dateDiv = document.createElement("div");
+            dateDiv.textContent = day;
+
+            if (isCurrentMonth && day === today.getDate()) {
+                dateDiv.classList.add("today");
+            }
+
+            datesContainer.appendChild(dateDiv);
+        }
+
+        updateNavigationButtons();
+
+        // *** MARCAR DÍAS OCUPADOS ***
+        marcarDiasOcupados();
+    }
+
+    function updateNavigationButtons() {
+        const today = new Date();
+        const startYear = today.getFullYear();
+        const startMonth = today.getMonth();
+
+        prevBtn.disabled = (currentYear === startYear && currentMonth === startMonth);
+        nextBtn.disabled = (currentYear === endYear && currentMonth === 11);
+    }
+
+    prevBtn.addEventListener("click", () => {
+        currentMonth--;
+        if (currentMonth < 0) {
+            currentMonth = 11;
+            currentYear--;
+        }
+        renderCalendar();
+    });
+
+    nextBtn.addEventListener("click", () => {
+        currentMonth++;
+        if (currentMonth > 11) {
+            currentMonth = 0;
+            currentYear++;
+        }
+        renderCalendar();
+    });
+
+    // Render inicial
+    renderCalendar();
+
+    // ACTUALIZAR AUTOMÁTICAMENTE SI APP INVENTOR CAMBIA WebViewString
+    setInterval(() => {
+        renderCalendar();
+    }, 1000);
+
+});
+</script>
+</body>
+</html>
